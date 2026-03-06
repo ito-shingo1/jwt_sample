@@ -1,0 +1,32 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: jwt_sample_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: jwt_sample
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uappuser", "-papppassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    container_name: jwt_sample_swagger_ui
+    ports:
+      - "8081:8080"
+    environment:
+      SWAGGER_JSON: /doc/openapi.yaml
+    volumes:
+      - ./doc:/doc:ro
+
+volumes:
+  mysql_data:

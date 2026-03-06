@@ -1,0 +1,232 @@
+openapi: 3.0.3
+info:
+  title: JWT Sample API
+  description: |
+    Go + Echo + github.com/golang-jwt/jwt/v5 を使った JWT 認証サンプル API。
+    クリーンアーキテクチャ + DDD に基づいて実装。
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: ローカル開発環境
+
+tags:
+  - name: auth
+    description: 認証・ユーザー管理
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - auth
+      summary: ユーザー登録
+      description: ユーザー名とパスワードで新規ユーザーを登録する。
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              username: bob
+              password: securepass
+      responses:
+        '201':
+          description: 登録成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+              example:
+                userId: 2
+                username: bob
+        '400':
+          description: リクエストが不正（必須項目の欠落など）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                message: username and password are required
+        '409':
+          description: ユーザー名が既に存在する
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                message: username already exists
+        '500':
+          description: サーバー内部エラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                message: failed to register user
+
+  /auth/login:
+    post:
+      tags:
+        - auth
+      summary: ログイン
+      description: ユーザー名とパスワードで認証し、JWT アクセストークンを返す。
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: alice
+              password: password123
+      responses:
+        '200':
+          description: 認証成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        '400':
+          description: リクエストが不正（必須項目の欠落など）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                message: username and password are required
+        '401':
+          description: 認証失敗（ユーザー名またはパスワードが不正）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                message: invalid credentials
+
+  /auth/me:
+    get:
+      tags:
+        - auth
+      summary: ログインユーザー情報取得
+      description: |
+        JWT トークンを検証し、ログイン中のユーザー情報を返す。
+        `Authorization: Bearer <token>` ヘッダーが必須。
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 取得成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+              example:
+                userId: 1
+                username: alice
+        '401':
+          description: |
+            認証エラー。以下のいずれかの原因:
+            - Authorization ヘッダーが存在しない / `Bearer` プレフィックスがない
+            - JWT トークンが無効または期限切れ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                missing_header:
+                  summary: ヘッダー未設定
+                  value:
+                    message: missing or invalid Authorization header
+                invalid_token:
+                  summary: トークンが無効
+                  value:
+                    message: invalid or expired token
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        `POST /auth/login` で取得した JWT トークンを指定する。
+        有効期限は発行から 24 時間。
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: ユーザー名（一意）
+          example: bob
+        password:
+          type: string
+          description: パスワード（平文）
+          example: securepass
+
+    RegisterResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+          description: 登録されたユーザーの ID
+          example: 2
+        username:
+          type: string
+          description: 登録されたユーザー名
+          example: bob
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: ユーザー名
+          example: alice
+        password:
+          type: string
+          description: パスワード（平文）
+          example: password123
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT アクセストークン（HS256 署名・有効期限 24 時間）
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    MeResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+          description: ユーザー ID
+          example: 1
+        username:
+          type: string
+          description: ユーザー名
+          example: alice
+
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: エラーメッセージ
+          example: invalid credentials
